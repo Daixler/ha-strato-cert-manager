@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="{{ ingress_path }}/">
+  <title>Strato Cert Manager</title>
+  <style>
+    :root{
+      --bg:#f5f7fa; --card:#fff; --line:#e2e8f0; --ink:#1f2933; --muted:#647084;
+      --accent:#2563eb; --accent-d:#1d4ed8; --ok:#16a34a; --warn:#d97706;
+      --err:#dc2626; --chip:#eef2ff;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+    header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:10px}
+    header h1{font-size:18px;margin:0;font-weight:600}
+    nav{display:flex;gap:4px;background:var(--card);border-bottom:1px solid var(--line);padding:0 12px;flex-wrap:wrap}
+    nav button{background:none;border:none;padding:12px 16px;font-size:14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent}
+    nav button.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+    main{max-width:980px;margin:0 auto;padding:20px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+    input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:14px;font-family:inherit;background:#fff}
+    textarea{resize:vertical;min-height:70px}
+    textarea.key{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;min-height:120px}
+    button.btn{background:var(--accent);color:#fff;border:none;padding:9px 14px;border-radius:7px;cursor:pointer;font-size:14px}
+    button.btn:hover{background:var(--accent-d)}
+    button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+    button.danger{background:#fff;color:var(--err);border:1px solid var(--err)}
+    button.small{padding:5px 10px;font-size:13px}
+    .chip{display:inline-block;background:var(--chip);color:var(--accent);border-radius:20px;padding:2px 10px;font-size:12px;margin:2px 4px 2px 0}
+    .chip.ok{background:#dcfce7;color:var(--ok)} .chip.warn{background:#fef3c7;color:var(--warn)}
+    .chip.err{background:#fee2e2;color:var(--err)} .chip.muted{background:#eef1f5;color:var(--muted)}
+    .muted{color:var(--muted);font-size:13px}
+    .title{font-weight:600;font-size:15px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .filerow{display:grid;grid-template-columns:160px 1fr auto;gap:8px;align-items:center;margin-bottom:6px}
+    .hide{display:none}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+    pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;font-size:12px;max-height:360px;white-space:pre-wrap}
+    .toast{position:fixed;bottom:18px;right:18px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;font-size:14px}
+    .toast.show{opacity:1}
+    fieldset{border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:10px}
+    legend{font-size:13px;color:var(--muted);padding:0 6px}
+    .inline{display:flex;align-items:center;gap:8px}
+    .inline input[type=checkbox]{width:auto}
+  </style>
+</head>
+<body>
+  <header>
+    <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true" style="flex:0 0 auto">
+      <path d="M28 20 h44 a8 8 0 0 1 8 8 v40 h-18 l-14 16 -14-16 H28 a8 8 0 0 1-8-8 V28 a8 8 0 0 1 8-8 z" fill="#ffffff"/>
+      <rect x="40" y="40" width="20" height="18" rx="3" fill="#1d4ed8"/>
+      <path d="M43 40 v-5 a7 7 0 0 1 14 0 v5" fill="none" stroke="#1d4ed8" stroke-width="5"/>
+      <circle cx="50" cy="48" r="3" fill="#ffffff"/>
+      <circle cx="66" cy="74" r="13" fill="#16a34a" stroke="#ffffff" stroke-width="3"/>
+      <path d="M60 74 l4 4 8-9" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>Strato Cert Manager</h1>
+  </header>
+  <nav id="nav">
+    <button data-tab="certificates" class="active">Zertifikate</button>
+    <button data-tab="accounts">Strato-Konten</button>
+    <button data-tab="targets">Zielsysteme</button>
+    <button data-tab="schedules">Zeitpläne</button>
+    <button data-tab="status">Status &amp; Logs</button>
+    <button data-tab="settings">Einstellungen</button>
+  </nav>
+  <main id="main"></main>
+  <div id="toast" class="toast"></div>
+
+<script>
+const API = (p, opts) => fetch('api/' + p, opts).then(async r => {
+  const data = r.status === 204 ? {} : await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+});
+const ART = ["fullchain.pem","privkey.pem","cert.pem","chain.pem","bundle.pem","cert.p12"];
+let DB = {accounts:[],targets:[],certificates:[],schedules:[],settings:{},state:{runs:{},history:[]},next_runs:{},running:[]};
+let PRESETS = {};
+let activeTab = 'certificates';
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
+const esc = s => (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const byId = (arr,id) => arr.find(x=>x.id===id);
+
+async function load(){
+  DB = await API('config');
+  PRESETS = await API('presets');
+  render();
+}
+async function refreshState(){
+  try{const s = await API('state'); DB.state=s.state; DB.next_runs=s.next_runs; DB.running=s.running;
+      if(activeTab==='status'||activeTab==='schedules') render();}catch(e){}
+}
+setInterval(refreshState, 5000);
+
+document.getElementById('nav').addEventListener('click', e=>{
+  if(e.target.dataset.tab){activeTab=e.target.dataset.tab;
+    [...document.querySelectorAll('#nav button')].forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+    render();}
+});
+
+function render(){
+  const m=document.getElementById('main');
+  m.innerHTML = ({
+    certificates:renderCertificates, accounts:renderAccounts, targets:renderTargets,
+    schedules:renderSchedules, status:renderStatus, settings:renderSettings
+  }[activeTab])();
+}
+
+/* ---------------- Accounts ---------------- */
+function renderAccounts(){
+  let h = `<div class="row"><h2>Strato-Konten</h2><button class="btn" onclick="editAccount()">+ Konto</button></div>`;
+  if(!DB.accounts.length) h+=`<p class="muted">Noch keine Konten. Lege ein Strato-Login an.</p>`;
+  DB.accounts.forEach(a=>{
+    h+=`<div class="card"><div class="row"><div>
+      <div class="title">${esc(a.name||a.username)}</div>
+      <div class="muted">${esc(a.username)} · ${esc(a.api_url||'')}</div>
+      <div>${a.use_mfa?'<span class="chip ok">MFA / TOTP</span>':'<span class="chip muted">ohne MFA</span>'}
+           <span class="chip">Wartezeit ${esc(a.waiting_time||30)}s</span></div>
+      </div><div class="actions">
+        <button class="btn ghost small" onclick="editAccount('${a.id}')">Bearbeiten</button>
+        <button class="btn danger small" onclick="del('accounts','${a.id}')">Löschen</button>
+      </div></div></div>`;
+  });
+  h+=`<div id="form"></div>`;
+  return h;
+}
+function editAccount(id){
+  const a = id?byId(DB.accounts,id):{api_url:'https://www.strato.de/apps/CustomerService',waiting_time:30,use_mfa:false};
+  setTimeout(()=>{document.getElementById('form').innerHTML=`
+    <div class="card"><div class="title">${id?'Konto bearbeiten':'Neues Konto'}</div>
+    <div class="grid">
+      <div><label>Bezeichnung</label><input id="f_name" value="${esc(a.name)}"></div>
+      <div><label>API-URL (Land)</label><input id="f_api" value="${esc(a.api_url)}"></div>
+      <div><label>Benutzername / Kundennummer</label><input id="f_user" value="${esc(a.username)}"></div>
+      <div><label>Passwort</label><input id="f_pass" type="password" placeholder="${id?'********':''}"></div>
+      <div><label>ACME E-Mail (optional, Fallback)</label><input id="f_email" value="${esc(a.email)}"></div>
+      <div><label>Wartezeit DNS (Sek.)</label><input id="f_wait" type="number" value="${esc(a.waiting_time||30)}"></div>
+    </div>
+    <fieldset><legend>Zwei-Faktor-Authentifizierung</legend>
+      <div class="inline"><input type="checkbox" id="f_mfa" ${a.use_mfa?'checked':''} onchange="document.getElementById('mfaBox').classList.toggle('hide',!this.checked)">
+        <label style="margin:0">MFA für dieses Konto aktiv</label></div>
+      <div id="mfaBox" class="${a.use_mfa?'':'hide'}"><div class="grid">
+        <div><label>TOTP-Secret (Seed)</label><input id="f_totp" type="password" placeholder="${id&&a.use_mfa?'********':''}"></div>
+        <div><label>Gerätename (wie bei Strato)</label><input id="f_dev" value="${esc(a.totp_devicename)}"></div>
+      </div></div>
+    </fieldset>
+    <div class="actions"><button class="btn" onclick="saveAccount('${id||''}')">Speichern</button>
+      <button class="btn ghost" onclick="render()">Abbrechen</button></div></div>`;
+    document.getElementById('form').scrollIntoView({behavior:'smooth'});
+  });
+}
+async function saveAccount(id){
+  const v=x=>document.getElementById(x).value;
+  const obj={id:id||undefined,name:v('f_name'),api_url:v('f_api'),username:v('f_user'),
+    password:v('f_pass'),email:v('f_email'),waiting_time:Number(v('f_wait'))||30,
+    use_mfa:document.getElementById('f_mfa').checked,
+    totp_secret:v('f_totp'),totp_devicename:v('f_dev')};
+  await API('accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  toast('Konto gespeichert'); await load();
+}
+
+/* ---------------- Targets ---------------- */
+function renderTargets(){
+  let h=`<div class="row"><h2>Zielsysteme</h2><button class="btn" onclick="editTarget()">+ Ziel</button></div>`;
+  if(!DB.targets.length) h+=`<p class="muted">Noch keine Zielsysteme.</p>`;
+  DB.targets.forEach(t=>{
+    h+=`<div class="card"><div class="row"><div>
+      <div class="title">${esc(t.name)} <span class="chip">${esc(t.type||'generic')}</span></div>
+      <div class="muted">${esc(t.username)}@${esc(t.host)}:${esc(t.port||22)} · Auth: ${esc(t.auth_method||'key')}</div>
+      <div class="muted">${(t.files||[]).length} Datei(en)${t.reload_command?' · Reload gesetzt':''}</div>
+      </div><div class="actions">
+        <button class="btn ghost small" onclick="testTarget('${t.id}')">Test</button>
+        <button class="btn ghost small" onclick="editTarget('${t.id}')">Bearbeiten</button>
+        <button class="btn danger small" onclick="del('targets','${t.id}')">Löschen</button>
+      </div></div></div>`;
+  });
+  h+=`<div id="form"></div>`;
+  return h;
+}
+function fileRows(files){
+  return (files||[]).map((f,i)=>`<div class="filerow">
+    <select data-fa="${i}">${ART.map(a=>`<option ${a===f.artifact?'selected':''}>${a}</option>`).join('')}</select>
+    <input data-fd="${i}" value="${esc(f.dest)}" placeholder="Zielpfad auf dem Host">
+    <button class="btn danger small" onclick="this.parentElement.remove()">×</button></div>`).join('');
+}
+function editTarget(id){
+  const t = id?byId(DB.targets,id):{type:'generic',port:22,auth_method:'key',files:[{artifact:'fullchain.pem',dest:''},{artifact:'privkey.pem',dest:''}]};
+  setTimeout(()=>{
+    document.getElementById('form').innerHTML=`
+    <div class="card"><div class="title">${id?'Ziel bearbeiten':'Neues Zielsystem'}</div>
+    <div class="grid">
+      <div><label>Bezeichnung</label><input id="t_name" value="${esc(t.name)}"></div>
+      <div><label>Typ</label><select id="t_type" onchange="applyPreset()">
+        ${['synology','qnap','homeassistant','omv','generic'].map(x=>`<option ${x===t.type?'selected':''}>${x}</option>`).join('')}
+      </select></div>
+      <div><label>Host / IP</label><input id="t_host" value="${esc(t.host)}"></div>
+      <div><label>SSH-Port</label><input id="t_port" type="number" value="${esc(t.port||22)}"></div>
+      <div><label>SSH-Benutzer</label><input id="t_user" value="${esc(t.username||'root')}"></div>
+      <div><label>Auth-Methode</label><select id="t_auth" onchange="toggleAuth()">
+        <option value="key" ${t.auth_method!=='password'?'selected':''}>SSH-Key</option>
+        <option value="password" ${t.auth_method==='password'?'selected':''}>Passwort</option></select></div>
+    </div>
+    <div id="authKey" class="${t.auth_method==='password'?'hide':''}">
+      <label>Privater SSH-Key (PEM)</label>
+      <textarea id="t_key" class="key" placeholder="${id?'(unverändert lassen = leer)':'-----BEGIN OPENSSH PRIVATE KEY-----'}"></textarea></div>
+    <div id="authPass" class="${t.auth_method==='password'?'':'hide'}">
+      <label>SSH-Passwort</label><input id="t_pass" type="password" placeholder="${id?'********':''}"></div>
+    <div class="inline" style="margin-top:8px"><input type="checkbox" id="t_local" ${t.local_ssl?'checked':''}>
+      <label style="margin:0">Direkt in gemapptes <code>/ssl</code> schreiben (nur HA, kein SSH)</label></div>
+    <fieldset><legend>Zu kopierende Dateien (Artefakt → Zielpfad)</legend>
+      <div id="files">${fileRows(t.files)}</div>
+      <button class="btn ghost small" onclick="addFileRow()">+ Datei</button></fieldset>
+    <label>Reload-/Restart-Befehl (optional, via SSH)</label>
+    <input id="t_reload" value="${esc(t.reload_command)}">
+    <div class="actions" style="margin-top:10px"><button class="btn" onclick="saveTarget('${id||''}')">Speichern</button>
+      <button class="btn ghost" onclick="render()">Abbrechen</button></div></div>`;
+    document.getElementById('form').scrollIntoView({behavior:'smooth'});
+  });
+}
+function addFileRow(){const d=document.getElementById('files');const i=d.children.length;
+  const div=document.createElement('div');div.className='filerow';
+  div.innerHTML=`<select data-fa="${i}">${ART.map(a=>`<option>${a}</option>`).join('')}</select>
+    <input data-fd="${i}" placeholder="Zielpfad auf dem Host">
+    <button class="btn danger small" onclick="this.parentElement.remove()">×</button>`;
+  d.appendChild(div);}
+function toggleAuth(){const p=document.getElementById('t_auth').value==='password';
+  document.getElementById('authPass').classList.toggle('hide',!p);
+  document.getElementById('authKey').classList.toggle('hide',p);}
+function applyPreset(){
+  const type=document.getElementById('t_type').value;const p=PRESETS[type];if(!p)return;
+  if(p.username)document.getElementById('t_user').value=p.username;
+  if(p.port)document.getElementById('t_port').value=p.port;
+  document.getElementById('t_reload').value=p.reload_command||'';
+  document.getElementById('t_local').checked=!!p.local_ssl;
+  document.getElementById('files').innerHTML=fileRows(p.files);
+}
+function collectFiles(){
+  return [...document.querySelectorAll('#files .filerow')].map(r=>({
+    artifact:r.querySelector('select').value, dest:r.querySelector('input').value
+  })).filter(f=>f.dest.trim());
+}
+async function saveTarget(id){
+  const v=x=>document.getElementById(x).value;
+  const obj={id:id||undefined,name:v('t_name'),type:v('t_type'),host:v('t_host'),
+    port:Number(v('t_port'))||22,username:v('t_user'),auth_method:v('t_auth'),
+    ssh_private_key:v('t_key'),password:v('t_pass'),
+    local_ssl:document.getElementById('t_local').checked,
+    files:collectFiles(),reload_command:v('t_reload')};
+  await API('targets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  toast('Ziel gespeichert'); await load();
+}
+async function testTarget(id){
+  toast('Teste Verbindung …');
+  try{const r=await API('targets/'+id+'/test',{method:'POST'});
+    alert((r.ok?'✅ Verbindung OK\n\n':'❌ Fehlgeschlagen\n\n')+(r.log||[]).join('\n'));}
+  catch(e){alert('Fehler: '+e.message);}
+}
+
+/* ---------------- Certificates ---------------- */
+function statusChip(cid){
+  if(DB.running.includes(cid)) return '<span class="chip warn">läuft …</span>';
+  const r=DB.state.runs[cid]; if(!r) return '<span class="chip muted">noch nie</span>';
+  const cls={success:'ok',partial:'warn',failed:'err'}[r.status]||'muted';
+  return `<span class="chip ${cls}">${esc(r.status)}</span>`;
+}
+function renderCertificates(){
+  let h=`<div class="row"><h2>Zertifikate</h2><button class="btn" onclick="editCert()">+ Zertifikat</button></div>`;
+  if(!DB.accounts.length) h+=`<p class="muted">Lege zuerst ein Strato-Konto an.</p>`;
+  DB.certificates.forEach(c=>{
+    const acc=byId(DB.accounts,c.account_id);
+    const r=DB.state.runs[c.id];
+    h+=`<div class="card"><div class="row"><div>
+      <div class="title">${esc(c.name)} ${statusChip(c.id)}</div>
+      <div class="muted">${(c.domains||[]).map(esc).join(', ')}</div>
+      <div class="muted">Konto: ${esc(acc?acc.name||acc.username:'?')} · Ziele: ${(c.targets||[]).length}
+        ${r&&r.expiry?(' · gültig bis '+esc(r.expiry)):''}</div>
+      </div></div>
+      <div class="actions" style="margin-top:10px">
+        <button class="btn small" onclick="runCert('${c.id}',false)">Jetzt erneuern</button>
+        <button class="btn ghost small" onclick="runCert('${c.id}',true)">Test (Dry-Run)</button>
+        <button class="btn ghost small" onclick="editCert('${c.id}')">Bearbeiten</button>
+        <button class="btn danger small" onclick="del('certificates','${c.id}')">Löschen</button>
+      </div>
+      ${r?`<details style="margin-top:8px"><summary class="muted">Letztes Log (${esc(r.timestamp||'')})</summary>
+        <pre>${esc((r.log||[]).join('\n'))}</pre></details>`:''}
+    </div>`;
+  });
+  h+=`<div id="form"></div>`;
+  return h;
+}
+function editCert(id){
+  const c=id?byId(DB.certificates,id):{domains:[],targets:[]};
+  setTimeout(()=>{
+    document.getElementById('form').innerHTML=`
+    <div class="card"><div class="title">${id?'Zertifikat bearbeiten':'Neues Zertifikat'}</div>
+    <div class="grid">
+      <div><label>Bezeichnung</label><input id="c_name" value="${esc(c.name)}"></div>
+      <div><label>Strato-Konto</label><select id="c_acc">
+        ${DB.accounts.map(a=>`<option value="${a.id}" ${a.id===c.account_id?'selected':''}>${esc(a.name||a.username)}</option>`).join('')}
+      </select></div>
+      <div><label>ACME E-Mail</label><input id="c_email" value="${esc(c.email)}"></div>
+      <div><label>PKCS#12-Passwort (optional, erzeugt cert.p12)</label><input id="c_p12" type="password" placeholder="${id&&c.pkcs12_password?'********':''}"></div>
+    </div>
+    <label>Domains (eine pro Zeile, z.B. <code>example.com</code> und <code>*.example.com</code>)</label>
+    <textarea id="c_dom">${esc((c.domains||[]).join('\n'))}</textarea>
+    <fieldset><legend>Zielsysteme</legend>
+      ${DB.targets.length?DB.targets.map(t=>`<div class="inline"><input type="checkbox" value="${t.id}" class="c_tgt" ${(c.targets||[]).includes(t.id)?'checked':''}>
+        <label style="margin:0">${esc(t.name)} <span class="muted">(${esc(t.type)})</span></label></div>`).join(''):'<span class="muted">Keine Ziele angelegt.</span>'}
+    </fieldset>
+    <div class="actions"><button class="btn" onclick="saveCert('${id||''}')">Speichern</button>
+      <button class="btn ghost" onclick="render()">Abbrechen</button></div></div>`;
+    document.getElementById('form').scrollIntoView({behavior:'smooth'});
+  });
+}
+async function saveCert(id){
+  const v=x=>document.getElementById(x).value;
+  const domains=v('c_dom').split(/[\n,]/).map(s=>s.trim()).filter(Boolean);
+  const targets=[...document.querySelectorAll('.c_tgt:checked')].map(c=>c.value);
+  const obj={id:id||undefined,name:v('c_name'),account_id:v('c_acc'),email:v('c_email'),
+    pkcs12_password:v('c_p12'),domains,targets};
+  await API('certificates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  toast('Zertifikat gespeichert'); await load();
+}
+async function runCert(id,dry){
+  try{await API('certificates/'+id+'/run'+(dry?'?dry_run=1':''),{method:'POST'});
+    toast(dry?'Dry-Run gestartet':'Erneuerung gestartet'); refreshState(); setTimeout(load,1500);}
+  catch(e){toast('Fehler: '+e.message);}
+}
+
+/* ---------------- Schedules ---------------- */
+function renderSchedules(){
+  let h=`<div class="row"><h2>Zeitpläne</h2><button class="btn" onclick="editSched()">+ Zeitplan</button></div>`;
+  h+=`<p class="muted">Cron-Format: <code>Min Std Tag Monat Wochentag</code> — z.B. <code>30 3 * * 1</code> = Mo 03:30.</p>`;
+  DB.schedules.forEach(s=>{
+    const c=byId(DB.certificates,s.cert_id);const next=DB.next_runs[s.id];
+    h+=`<div class="card"><div class="row"><div>
+      <div class="title">${esc(c?c.name:'?')} ${s.enabled===false?'<span class="chip muted">deaktiviert</span>':'<span class="chip ok">aktiv</span>'}</div>
+      <div class="muted">Cron: <code>${esc(s.cron)}</code>${next?(' · nächster Lauf: '+esc(next)):''}</div>
+      </div><div class="actions">
+        <button class="btn ghost small" onclick="editSched('${s.id}')">Bearbeiten</button>
+        <button class="btn danger small" onclick="del('schedules','${s.id}')">Löschen</button>
+      </div></div></div>`;
+  });
+  h+=`<div id="form"></div>`;
+  return h;
+}
+function editSched(id){
+  const s=id?byId(DB.schedules,id):{cron:'30 3 * * 1',enabled:true};
+  setTimeout(()=>{
+    document.getElementById('form').innerHTML=`
+    <div class="card"><div class="title">${id?'Zeitplan bearbeiten':'Neuer Zeitplan'}</div>
+    <div class="grid">
+      <div><label>Zertifikat</label><select id="s_cert">
+        ${DB.certificates.map(c=>`<option value="${c.id}" ${c.id===s.cert_id?'selected':''}>${esc(c.name)}</option>`).join('')}
+      </select></div>
+      <div><label>Cron-Ausdruck</label><input id="s_cron" value="${esc(s.cron)}"></div>
+    </div>
+    <div class="inline" style="margin-top:8px"><input type="checkbox" id="s_en" ${s.enabled!==false?'checked':''}>
+      <label style="margin:0">aktiv</label></div>
+    <div class="actions" style="margin-top:10px"><button class="btn" onclick="saveSched('${id||''}')">Speichern</button>
+      <button class="btn ghost" onclick="render()">Abbrechen</button></div></div>`;
+  });
+}
+async function saveSched(id){
+  const v=x=>document.getElementById(x).value;
+  const obj={id:id||undefined,cert_id:v('s_cert'),cron:v('s_cron'),enabled:document.getElementById('s_en').checked};
+  await API('schedules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  toast('Zeitplan gespeichert'); await load();
+}
+
+/* ---------------- Status ---------------- */
+function renderStatus(){
+  let h=`<div class="row"><h2>Status &amp; Verlauf</h2><button class="btn ghost small" onclick="load()">Aktualisieren</button></div>`;
+  const hist=(DB.state.history||[]);
+  if(!hist.length) h+=`<p class="muted">Noch keine Läufe.</p>`;
+  h+=`<div class="card"><table><thead><tr><th>Zeit</th><th>Zertifikat</th><th>Auslöser</th><th>Status</th><th>Meldung</th></tr></thead><tbody>`;
+  hist.slice(0,40).forEach(r=>{
+    const c=byId(DB.certificates,r.cert_id);
+    const cls={success:'ok',partial:'warn',failed:'err'}[r.status]||'muted';
+    h+=`<tr><td>${esc(r.timestamp||'')}</td><td>${esc(c?c.name:r.cert_id)}</td>
+      <td>${esc(r.trigger||'')}${r.dry_run?' (dry)':''}</td>
+      <td><span class="chip ${cls}">${esc(r.status)}</span></td>
+      <td>${esc(r.message||'')}</td></tr>`;
+  });
+  h+=`</tbody></table></div>`;
+  const last=hist[0];
+  if(last)h+=`<div class="card"><div class="title">Letztes Log</div><pre>${esc((last.log||[]).join('\n'))}</pre></div>`;
+  return h;
+}
+
+/* ---------------- Settings ---------------- */
+function renderSettings(){
+  const s=DB.settings||{};
+  setTimeout(()=>{},0);
+  return `<h2>Einstellungen</h2><div class="card">
+    <div class="grid">
+      <div><label>Schlüsseltyp</label><select id="set_key">
+        <option value="ecdsa" ${s.key_type==='ecdsa'?'selected':''}>ECDSA (empfohlen)</option>
+        <option value="rsa" ${s.key_type==='rsa'?'selected':''}>RSA</option></select></div>
+      <div><label>Zeitzone</label><input id="set_tz" value="${esc(s.timezone||'Europe/Berlin')}"></div>
+    </div>
+    <div class="inline" style="margin-top:10px"><input type="checkbox" id="set_stg" ${s.acme_staging?'checked':''}>
+      <label style="margin:0">Let's-Encrypt-<b>Staging</b> verwenden (zum Testen, keine gültigen Zertifikate)</label></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" onclick="saveSettings()">Speichern</button></div>
+    <p class="muted" style="margin-top:10px">Hinweis: Alle Zugangsdaten (Passwörter, TOTP-Secrets, SSH-Keys) werden im
+      persistenten <code>/data</code>-Volume des Add-ons gespeichert (Dateirechte 0600).</p>
+  </div>`;
+}
+async function saveSettings(){
+  const v=x=>document.getElementById(x).value;
+  const obj={key_type:v('set_key'),timezone:v('set_tz'),acme_staging:document.getElementById('set_stg').checked};
+  await API('settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  toast('Einstellungen gespeichert'); await load();
+}
+
+/* ---------------- shared ---------------- */
+async function del(coll,id){
+  if(!confirm('Wirklich löschen?'))return;
+  await API(coll+'/'+id,{method:'DELETE'}); toast('Gelöscht'); await load();
+}
+
+load().catch(e=>document.getElementById('main').innerHTML='<p class="muted">Fehler beim Laden: '+esc(e.message)+'</p>');
+</script>
+</body>
+</html>

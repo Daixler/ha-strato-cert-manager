@@ -1,0 +1,37 @@
+---
+name: Strato Cert Manager
+version: "1.1.1"
+slug: strato_cert_manager
+description: >-
+  Let's Encrypt Wildcard-/SAN-Zertifikate via Strato DNS-01 Challenge (mit
+  optionaler MFA/TOTP pro Konto), automatische Verteilung auf Synology, QNAP,
+  Home Assistant, OpenMediaVault u.a. per SSH/SCP. Konfigurierbar über die
+  Weboberfläche, mit Zeitplänen und manuellem Auslösen.
+url: "https://github.com/Daixler/strato-cert-manager"
+arch:
+  - aarch64
+  - amd64
+  - armhf
+  - armv7
+  - i386
+init: false
+ingress: true
+ingress_port: 8099
+ingress_stream: false
+panel_icon: mdi:certificate
+panel_title: Cert Manager
+hassio_api: true
+homeassistant_api: false
+# /ssl is mapped read-write so the add-on can drop certificates for the
+# Home Assistant instance itself (target type "homeassistant").
+map:
+  - "ssl:rw"
+options:
+  log_level: info
+  secret_key: ""
+schema:
+  log_level: list(trace|debug|info|notice|warning|error|fatal)?
+  # Optional master passphrase. If set, all stored credentials are encrypted
+  # with a key derived from it (PBKDF2) instead of a random key on the data
+  # volume. Keep it safe: losing it makes stored secrets unrecoverable.
+  secret_key: password?
