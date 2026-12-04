@@ -7,4 +7,4 @@ build_from:
   i386: ghcr.io/home-assistant/i386-base:3.22
 labels:
   org.opencontainers.image.title: "Strato Cert Manager"
-  org.opencontainers.image.source: "https://github.com/Daixler/strato-cert-manager"
+  org.opencontainers.image.source: "https://github.com/Daixler/ha-strato-cert-manager"

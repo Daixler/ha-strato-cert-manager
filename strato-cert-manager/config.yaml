@@ -7,7 +7,7 @@ description: >-
   optionaler MFA/TOTP pro Konto), automatische Verteilung auf Synology, QNAP,
   Home Assistant, OpenMediaVault u.a. per SSH/SCP. Konfigurierbar über die
   Weboberfläche, mit Zeitplänen und manuellem Auslösen.
-url: "https://github.com/Daixler/strato-cert-manager"
+url: "https://github.com/Daixler/ha-strato-cert-manager"
 arch:
   - aarch64
   - amd64

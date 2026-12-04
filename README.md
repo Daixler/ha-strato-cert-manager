@@ -46,7 +46,7 @@ Weboberfläche (Ingress).
    (siehe `DOCS.md`).
 
 > Repo-URL zum Hinzufügen als Add-on-Repository:
-> `https://github.com/Daixler/strato-cert-manager`
+> `https://github.com/Daixler/ha-strato-cert-manager`
 
 ## Erste Schritte (Kurzfassung)
 
