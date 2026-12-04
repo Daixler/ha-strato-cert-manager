@@ -1,6 +1,6 @@
 ---
 name: Strato Cert Manager
-version: "1.1.1"
+version: "1.1.2"
 slug: strato_cert_manager
 description: >-
   Let's Encrypt Wildcard-/SAN-Zertifikate via Strato DNS-01 Challenge (mit

@@ -1,6 +1,27 @@
 # Sicherheitsbetrachtung – Strato Cert Manager
 
-Stand: Version 1.1.1
+Stand: Version 1.1.2
+
+## Wartungsupdate (1.1.2)
+
+Keine Änderung am Anwendungscode, nur Basis-Image und Abhängigkeiten:
+
+| Komponente | Vorher | Jetzt | Anlass |
+|------------|--------|-------|--------|
+| Basis-Image (Alpine) | 3.19 (End-of-Life seit 01.11.2025) | 3.22 (Support bis 01.05.2027) | Wieder Sicherheitspatches für OpenSSL, OpenSSH, certbot und Python |
+| Flask | 3.0.3 | 3.1.3 | CVE-2026-27205 (fehlender `Vary: Cookie`-Header) |
+| requests | 2.32.3 | 2.34.2 | CVE-2024-47081 (`.netrc`-Leak), CVE-2026-25645 (`extract_zipped_paths()`) |
+| APScheduler | 3.10.4 | 3.11.3 | Pflege, kein Advisory |
+| beautifulsoup4 | 4.12.3 | 4.15.0 | Pflege, kein Advisory |
+| pyotp | 2.9.0 | 2.12.4 | Pflege, kein Advisory |
+
+Die drei genannten CVEs waren im Add-on nicht ausnutzbar (keine Flask-Session,
+keine `.netrc` im Container, kein Aufruf von `extract_zipped_paths()`); die
+Aktualisierung erfolgt vorsorglich.
+
+Alpine 3.22 ist die letzte Version, für die Home Assistant Base-Images für
+`armhf`, `armv7` und `i386` bereitstellt. Spätestens zum Support-Ende im Mai
+2027 muss entschieden werden, ob diese Architekturen entfallen.
 
 ## Behobene Punkte aus dem Review (1.1.1)
 
