@@ -95,8 +95,10 @@ async function load(){
 }
 async function refreshState(){
   try{const s = await API('state'); DB.state=s.state; DB.next_runs=s.next_runs; DB.running=s.running;
-      if(activeTab==='status'||activeTab==='schedules') render();}catch(e){}
+      // Never re-render while an edit form is open: it would wipe the user's input.
+      if((activeTab==='status'||activeTab==='schedules') && !formOpen()) render();}catch(e){}
 }
+function formOpen(){const f=document.getElementById('form');return !!(f&&f.children.length);}
 setInterval(refreshState, 5000);
 
 document.getElementById('nav').addEventListener('click', e=>{
